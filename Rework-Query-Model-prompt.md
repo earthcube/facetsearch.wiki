@@ -36,3 +36,5 @@ I expect that filter method is search.vue will got through the list of facets, a
 
 The search should always return the fields listed in each facet.
 It should only apply a filter if an item like a keyword is selected, or if the range of a range filter is not the full extent of the slider.
+
+because there will be different queries needed for different triple stores, in facetsConfig there will be a server parameter.
