@@ -173,8 +173,8 @@ WHERE {
     }
 }
 GROUP BY ?g ?subj   ?name ?description ?type ?pubname ?placename  ?datep ?maxDepth ?minDepth ?temporalCoverage ?url ?bbox
-LIMIT ${n}
-OFFSET ${o}
+LIMIT 100
+OFFSET 0
 ```
 
 Then [filters](filter_concepts) to be added:
