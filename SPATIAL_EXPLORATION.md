@@ -1,6 +1,6 @@
 # Summary
 
-* We should avoid retrieving the geocoordinates in a UI query. there can be [thousands of rows](#how many points per object).
+* We should avoid retrieving the geocoordinates in a UI query. there can be thousands of rows(see how many points per object) 
 * we can build the geometries for the geospaql wkt, and use geosparql. 
 
 ## how many geocoordinates
@@ -99,3 +99,123 @@ Select   ?geotype (count(distinct ?geo) as ?geocount) (count(distinct ?s) as ?ob
 }
 GROUP By ?geotype
 ```
+
+# Constructing the lat/lon wkt
+this will be converted to an insert...
+
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+
+CONSTRUCT {
+    # repeat the old, for fun
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates .
+    ?geo schema:latitude ?lat .
+    ?geo schema:longitude ?long .
+    
+    ?geo geo:hasGeometry ?geometry .
+    ?geometry a geo:Geometry .
+    # or a <http://www.opengis.net/ont/sf#Point>    might be better
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates .
+    ?geo schema:latitude ?lat .
+    ?geo schema:longitude ?long .
+    
+    BIND(IRI(CONCAT(STR(?geo), "/geometry")) AS ?geometry)
+    BIND(STRDT(  CONCAT("POINT(", STR(?long), " ", STR(?lat), ")"),  geo:wktLiteral  ) AS ?wkt)
+}
+```
+
+## building the box
+### split the coords
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+Select   ?s ?shapeproperty ?wkt ?box ?lat1 ?lat2 ?lon1 ?lon2
+  WHERE {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoShape .
+    ?geo schema:box ?box .
+  # Parse "lat1 lon1 lat2 lon2"
+  BIND(STRBEFORE(?box, " ")                              AS ?lat1) .
+  BIND(STRAFTER(?box, " ")                               AS ?r1) .
+  BIND(STRBEFORE(?r1, " ")                               AS ?lon1) .
+  BIND(STRAFTER(?r1, " ")                                AS ?r2) .
+  BIND(STRBEFORE(?r2, " ")                               AS ?lat2) .
+  BIND(STRAFTER(?r2, " ")                                AS ?lon2) .
+
+  # Build WKT (lon lat order, closed ring: SW, SE, NE, NW, SW)
+  BIND(STRDT(CONCAT(
+    "POLYGON((",
+      ?lon1, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat1,
+    "))"
+  ), geo:wktLiteral) AS ?wkt) .
+}
+limit 10
+```
+
+make a construct
+
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+
+CONSTRUCT {
+    # repeat the old, for fun
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    
+    ?geo geo:hasGeometry ?geometry .
+    ?geometry a geo:Geometry .
+    # or a <http://www.opengis.net/ont/sf#Point>    might be better
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoShape .
+    ?geo schema:box ?box .
+    
+  # Parse "lat1 lon1 lat2 lon2"
+  BIND(STRBEFORE(?box, " ")                              AS ?lat1) .
+  BIND(STRAFTER(?box, " ")                               AS ?r1) .
+  BIND(STRBEFORE(?r1, " ")                               AS ?lon1) .
+  BIND(STRAFTER(?r1, " ")                                AS ?r2) .
+  BIND(STRBEFORE(?r2, " ")                               AS ?lat2) .
+  BIND(STRAFTER(?r2, " ")                                AS ?lon2) .
+    BIND(IRI(CONCAT(STR(?geo), "/geometry")) AS ?geometry)
+  # Build WKT (lon lat order, closed ring: SW, SE, NE, NW, SW)
+  BIND(STRDT(CONCAT(
+    "POLYGON((",
+      ?lon1, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat1,
+    "))"
+  ), geo:wktLiteral) AS ?wkt) .
+  }
+```
+
