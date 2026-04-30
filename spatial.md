@@ -15,7 +15,104 @@ steps:
 * add to interface
 
 # CONSTRUCT QUERIES HERE
+## lat lon at multipoint
+```sparql
+CONSTRUCT {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates .
+    ?geo schema:latitude  ?lat .
+    ?geo schema:longitude ?long .
 
+    ?s geo:hasGeometry ?geometry .
+    ?geometry a sf:MultiPoint .
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset ;
+       schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates ;
+         schema:latitude  ?lat ;
+         schema:longitude ?long .
+
+    {
+        SELECT ?s
+               (IRI(CONCAT(STR(?s), "/geometry")) AS ?geometry)
+               (STRDT(
+                   CONCAT("MULTIPOINT(",
+                          GROUP_CONCAT(?pt ; SEPARATOR=", "),
+                          ")"),
+                   geo:wktLiteral) AS ?wkt)
+        WHERE {
+            ?s a schema:Dataset ;
+               schema:spatialCoverage/schema:geo ?g .
+            ?g schema:latitude  ?la ;
+               schema:longitude ?lo .
+            BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
+        }
+        GROUP BY ?s
+		
+    }
+}
+```
+
+## polygon from box
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+
+CONSTRUCT {
+    # repeat the old, for fun
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    
+    ?geo geo:hasGeometry ?geometry .
+    ?geometry a geo:Geometry .
+    # or a <http://www.opengis.net/ont/sf#Point>    might be better
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoShape .
+    ?geo schema:box ?box .
+    
+  # Parse "lat1 lon1 lat2 lon2"
+  BIND(STRBEFORE(?box, " ")                              AS ?lat1) .
+  BIND(STRAFTER(?box, " ")                               AS ?r1) .
+  BIND(STRBEFORE(?r1, " ")                               AS ?lon1) .
+  BIND(STRAFTER(?r1, " ")                                AS ?r2) .
+  BIND(STRBEFORE(?r2, " ")                               AS ?lat2) .
+  BIND(STRAFTER(?r2, " ")                                AS ?lon2) .
+    BIND(IRI(CONCAT(STR(?geo), "/geometry")) AS ?geometry)
+  # Build WKT (lon lat order, closed ring: SW, SE, NE, NW, SW)
+  BIND(STRDT(CONCAT(
+    "POLYGON((",
+      ?lon1, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat1,
+    "))"
+  ), geo:wktLiteral) AS ?wkt) .
+  }
+```
+
+#CONVERT To INSERT BY CHANGING THE  CONSTRUCT TO AN INSERT
+```
+INSERT {`
+    `?geo geo:hasGeometry ?geometry .`
+    `?geometry a geo:Geometry .`
+    `# or a <http://www.opengis.net/ont/sf#Point>    might be better`
+    `?geometry geo:asWKT ?wkt .`
+`}
+```
 
 # GEOSPARQL HERE
 
