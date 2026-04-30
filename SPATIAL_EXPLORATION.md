@@ -303,7 +303,7 @@ WHERE {
             BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
         }
         GROUP BY ?s
-		having(?pt >2)
+
     }
 }
 ```
