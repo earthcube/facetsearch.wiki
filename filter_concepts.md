@@ -34,3 +34,5 @@
   # Filter so ?search_value is within min/max (inclusive)
   FILTER (?search_value >= ?minDepth_d && ?search_value <= ?maxdepth_d)
 ```
+
+# [SPATIAL own page](spatial)
