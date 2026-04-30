@@ -4,6 +4,7 @@ But realize if the server restarts, we need to reconstruct them.
 
 Before spatial queries attempted. 
 * construct queries over qlever store
+* **YOU WILL GET AN UNDFINED IN RUNNING INSERT IN THE UI** check using the do we have wkt query
 * demonstrate that geosparql works
 
 steps:
@@ -14,8 +15,24 @@ steps:
 * test geosparql query
 * add to interface
 
+## DOES A STORE HAVE WKT
+```sparql
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf: <http://www.opengis.net/ont/sf#>
+PREFIX uom: <http://www.opengis.net/def/uom/OGC/1.0/>
+SELECT *
+WHERE {
+
+  ?geom geo:asWKT ?wkt .
+
+}
+limit 1000
+```
+
 # CONSTRUCT QUERIES HERE
 ## lat lon at multipoint
+**YOU WILL GET AN UNDFINED IN RUNNING IN THE UI** check using the do we have wkt query
 ```sparql
 CONSTRUCT {
     ?s a schema:Dataset .
@@ -59,6 +76,7 @@ WHERE {
 ```
 
 ## polygon from box
+
 ```sparql
 PREFIX schema: <https://schema.org/>
 PREFIX dcterms: <http://purl.org/dc/terms/>
@@ -112,6 +130,57 @@ INSERT {`
     `# or a <http://www.opengis.net/ont/sf#Point>    might be better`
     `?geometry geo:asWKT ?wkt .`
 `}
+```
+
+## INSERT QUERIES
+THESE ADD DATA TO THE TRIPLESTORE
+**YOU WILL GET AN UNDFINED IN RUNNING INSERT IN THE UI** check using the do we have wkt query
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
+```
+**YOU WILL GET AN UNDFINED IN RUNNING INSERT IN THE UI** check using the do we have wkt query
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
+INSERT {
+    ?geo geo:hasGeometry ?geometry .
+    ?geometry a sf:Polygon .
+    # or a <http://www.opengis.net/ont/sf#Point>    might be better
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoShape .
+    ?geo schema:box ?box .
+
+  # Parse "lat1 lon1 lat2 lon2"
+  BIND(STRBEFORE(?box, " ")                              AS ?lat1) .
+  BIND(STRAFTER(?box, " ")                               AS ?r1) .
+  BIND(STRBEFORE(?r1, " ")                               AS ?lon1) .
+  BIND(STRAFTER(?r1, " ")                                AS ?r2) .
+  BIND(STRBEFORE(?r2, " ")                               AS ?lat2) .
+  BIND(STRAFTER(?r2, " ")                                AS ?lon2) .
+    BIND(IRI(CONCAT(STR(?geo), "/geometry")) AS ?geometry)
+  # Build WKT (lon lat order, closed ring: SW, SE, NE, NW, SW)
+  BIND(STRDT(CONCAT(
+    "POLYGON((",
+      ?lon1, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat1, ", ",
+      ?lon2, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat2, ", ",
+      ?lon1, " ", ?lat1,
+    "))"
+  ), geo:wktLiteral) AS ?wkt) .
+  }
 ```
 
 # GEOSPARQL HERE
