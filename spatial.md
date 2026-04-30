@@ -184,6 +184,25 @@ WHERE {
 ```
 
 # GEOSPARQL HERE
+** limited geosparql at present, so this does a distance
+```sparql
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
 
+SELECT ?s ?wkt
+WHERE {
+    ?s geo:hasGeometry ?geometry .
+    ?geometry a sf:MultiPoint ;
+              geo:asWKT ?wkt .
+
+    # rough San Diego County bbox
+    BIND(STRDT("POLYGON((-117.6 32.5, -116.1 32.5, -116.1 33.5, -117.6 33.5, -117.6 32.5))",
+               geo:wktLiteral) AS ?bbox)
+
+   # FILTER(geof:sfIntersects(?wkt, ?bbox))
+   FILTER(geof:metricDistance(?wkt,?bbox) <= 50)
+}
+```
 
 # [SPATIAL_EXPLORATION](SPATIAL_EXPLORATION)
