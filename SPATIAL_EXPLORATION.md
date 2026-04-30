@@ -219,3 +219,93 @@ WHERE {
   }
 ```
 
+## really need to be multipoints for lat/lon
+
+Yes, this construct does a multi-point (count)
+
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
+
+CONSTRUCT {
+    ?s a schema:Dataset .
+    ?s schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates .
+    ?geo schema:latitude  ?lat .
+    ?geo schema:longitude ?long .
+
+    ?s geo:hasGeometry ?geometry .
+    ?geometry a sf:MultiPoint .
+    ?geometry geo:asWKT ?wkt .
+}
+WHERE {
+    ?s a schema:Dataset ;
+       schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates ;
+         schema:latitude  ?lat ;
+         schema:longitude ?long .
+
+    {
+        SELECT ?s
+               (IRI(CONCAT(STR(?s), "/geometry")) AS ?geometry)
+               (STRDT(
+                   CONCAT("MULTIPOINT(",
+                          GROUP_CONCAT(?pt ; SEPARATOR=", "),
+                          ")"),
+                   geo:wktLiteral) AS ?wkt)
+        WHERE {
+            ?s a schema:Dataset ;
+               schema:spatialCoverage/schema:geo ?g .
+            ?g schema:latitude  ?la ;
+               schema:longitude ?lo .
+            BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
+        }
+        GROUP BY ?s
+        HAVING (COUNT(DISTINCT ?pt) > 1)
+    }
+}
+```
+So use this one:
+```sparql
+PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
+
+select ?s ?wkt
+WHERE {
+    ?s a schema:Dataset ;
+       schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates ;
+         schema:latitude  ?lat ;
+         schema:longitude ?long .
+
+    {
+        SELECT ?s
+               (IRI(CONCAT(STR(?s), "/geometry")) AS ?geometry)
+               (STRDT(
+                   CONCAT("MULTIPOINT(",
+                          GROUP_CONCAT(?pt ; SEPARATOR=", "),
+                          ")"),
+                   geo:wktLiteral) AS ?wkt)
+        WHERE {
+            ?s a schema:Dataset ;
+               schema:spatialCoverage/schema:geo ?g .
+            ?g schema:latitude  ?la ;
+               schema:longitude ?lo .
+            BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
+        }
+        GROUP BY ?s
+		having(?pt >2)
+    }
+}
+```
+
+
