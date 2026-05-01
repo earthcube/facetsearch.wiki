@@ -184,7 +184,9 @@ WHERE {
 ```
 
 # GEOSPARQL HERE
-** limited geosparql at present, so this does a distance
+** limited geosparql at present, so this does a distance**
+we might look at the service approach: https://docs.qlever.dev/geosparql/#custom-spatial-search
+
 ```sparql
 PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
 PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
