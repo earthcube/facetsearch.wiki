@@ -34,7 +34,14 @@ limit 1000
 ## lat lon at multipoint
 **YOU WILL GET AN UNDFINED IN RUNNING IN THE UI** check using the do we have wkt query
 ```sparql
+ PREFIX schema: <https://schema.org/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX sf:   <http://www.opengis.net/ont/sf#>
+
 CONSTRUCT {
+    # legacy schema.org structure, unchanged
     ?s a schema:Dataset .
     ?s schema:spatialCoverage ?spatialcoverage .
     ?spatialcoverage schema:geo ?geo .
@@ -42,15 +49,18 @@ CONSTRUCT {
     ?geo schema:latitude  ?lat .
     ?geo schema:longitude ?long .
 
+    # one MultiPoint per Dataset
     ?s geo:hasGeometry ?geometry .
     ?geometry a sf:MultiPoint .
     ?geometry geo:asWKT ?wkt .
+     ?geometry schema:identifier ?id
 }
 WHERE {
     ?s a schema:Dataset ;
        schema:spatialCoverage ?spatialcoverage .
     ?spatialcoverage schema:geo ?geo .
     ?geo a schema:GeoCoordinates ;
+        
          schema:latitude  ?lat ;
          schema:longitude ?long .
 
@@ -61,16 +71,18 @@ WHERE {
                    CONCAT("MULTIPOINT(",
                           GROUP_CONCAT(?pt ; SEPARATOR=", "),
                           ")"),
-                   geo:wktLiteral) AS ?wkt)
+                   geo:wktLiteral) AS ?wkt) ?id
         WHERE {
-            ?s a schema:Dataset ;
-               schema:spatialCoverage/schema:geo ?g .
-            ?g schema:latitude  ?la ;
+           
+           ?s a schema:Dataset ;
+               schema:spatialCoverage/schema:geo ?geo .
+            ?geo schema:latitude  ?la ;
                schema:longitude ?lo .
             BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
+            BIND(CONCAT("uri:gleanerio:geo:wkt:multipoint:", STR(?s)) AS ?id)
+          
         }
-        GROUP BY ?s
-		
+        GROUP BY ?s ?id
     }
 }
 ```
@@ -93,6 +105,7 @@ CONSTRUCT {
     ?geometry a geo:Geometry .
     # or a <http://www.opengis.net/ont/sf#Point>    might be better
     ?geometry geo:asWKT ?wkt .
+       ?geometry schema:identifier ?id .
 }
 WHERE {
     ?s a schema:Dataset .
@@ -119,6 +132,7 @@ WHERE {
       ?lon1, " ", ?lat1,
     "))"
   ), geo:wktLiteral) AS ?wkt) .
+   BIND(CONCAT("uri:gleanerio:geo:wkt:polygon:", STR(?s)) AS ?id) 
   }
 ```
 
@@ -141,6 +155,45 @@ PREFIX dcterms: <http://purl.org/dc/terms/>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 PREFIX sf:   <http://www.opengis.net/ont/sf#>
+
+INSERT {
+    ?geo geo:hasGeometry ?geometry .
+    ?geometry a sf:Multipoint .
+    # or a <http://www.opengis.net/ont/sf#Point>    might be better
+    ?geometry geo:asWKT ?wkt .
+ ?geometry schema:identifier ?id .
+}
+WHERE {
+    ?s a schema:Dataset ;
+       schema:spatialCoverage ?spatialcoverage .
+    ?spatialcoverage schema:geo ?geo .
+    ?geo a schema:GeoCoordinates ;
+        
+         schema:latitude  ?lat ;
+         schema:longitude ?long .
+
+    {
+        SELECT ?s
+               (IRI(CONCAT(STR(?s), "/geometry")) AS ?geometry)
+               (STRDT(
+                   CONCAT("MULTIPOINT(",
+                          GROUP_CONCAT(?pt ; SEPARATOR=", "),
+                          ")"),
+                   geo:wktLiteral) AS ?wkt) ?id
+        WHERE {
+           
+           ?s a schema:Dataset ;
+               schema:spatialCoverage/schema:geo ?geo .
+            ?geo schema:latitude  ?la ;
+               schema:longitude ?lo .
+            BIND(CONCAT("(", STR(?lo), " ", STR(?la), ")") AS ?pt)
+            BIND(CONCAT("uri:gleanerio:geo:wkt:multipoint:", STR(?s)) AS ?id)
+          
+        }
+        GROUP BY ?s ?id
+    }
+}
+
 ```
 **YOU WILL GET AN UNDFINED IN RUNNING INSERT IN THE UI** check using the do we have wkt query
 ```sparql
@@ -154,6 +207,7 @@ INSERT {
     ?geometry a sf:Polygon .
     # or a <http://www.opengis.net/ont/sf#Point>    might be better
     ?geometry geo:asWKT ?wkt .
+ ?geometry schema:identifier ?id .
 }
 WHERE {
     ?s a schema:Dataset .
@@ -180,6 +234,7 @@ WHERE {
       ?lon1, " ", ?lat1,
     "))"
   ), geo:wktLiteral) AS ?wkt) .
+BIND(CONCAT("uri:gleanerio:geo:wkt:polygon:", STR(?s)) AS ?id)
   }
 ```
 
